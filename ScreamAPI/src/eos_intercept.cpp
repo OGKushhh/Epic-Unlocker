@@ -553,7 +553,7 @@ uint32_t Achievements_GetPlayerAchievementCount(Achievements_GetPlayerAchievemen
         Logger::info("[INTERCEPT] Capturing %d player achievements from game's GetPlayerAchievementCount call", result);
         for (uint32_t i = 0; i < result; i++) {
             EOS_Achievements_CopyPlayerAchievementByIndexOptions CopyOpts{
-                EOS_ACHIEVEMENTS_COPYPLAYERACHIEVEMENTBYINDEX_API_LATEST,
+                EOS_COMPAT_API("CopyPlayerAchievementByIndex"),
                 Util::getProductUserId(),
                 i,
                 Util::getProductUserId()

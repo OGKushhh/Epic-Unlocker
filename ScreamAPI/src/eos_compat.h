@@ -14,11 +14,11 @@ namespace EOS_Compat {
 
 // Detected SDK version
 struct SDKVersion {
-	int major = 0;
-	int minor = 0;
-	int patch = 0;
-	int hotfix = 0;
-	bool detected = false;
+        int major = 0;
+        int minor = 0;
+        int patch = 0;
+        int hotfix = 0;
+        bool detected = false;
 };
 
 extern SDKVersion gameSDKVersion;
@@ -46,6 +46,12 @@ bool isVersionOrNewer(int major, int minor, int patch = 0);
  * @return Appropriate API_LATEST value, or -1 if unknown
  */
 int getApiVersion(const char* apiName);
+
+// Helper macro: get the correct API version for the game's SDK.
+// Returns the compile-time constant's value if compat detection failed (-1),
+// so callers can use it directly as the ApiVersion field value.
+// Usage: EOS_COMPAT_API("QueryDefinitions") instead of EOS_ACHIEVEMENTS_QUERYDEFINITIONS_API_LATEST
+#define EOS_COMPAT_API(name) EOS_Compat::getApiVersion(name)
 
 /**
  * Check if a specific EOS feature/function is available in the detected SDK

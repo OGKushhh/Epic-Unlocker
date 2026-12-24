@@ -370,7 +370,7 @@ static void EOS_CALL OnIngestStatComplete(const EOS_Stats_IngestStatCompleteCall
         // stat crossing its threshold, but this covers cases where the server
         // requires an explicit unlock call.
         EOS_Achievements_UnlockAchievementsOptions Options = {
-            EOS_ACHIEVEMENTS_UNLOCKACHIEVEMENTS_API_LATEST,
+            EOS_COMPAT_API("UnlockAchievements"),
             getProductUserId(),
             &achievement->AchievementId,
             1
@@ -405,7 +405,7 @@ static void unlockAchievementViaStatIngest(Overlay_Achievement* achievement) {
         // Fall back to direct unlock — it will fail, but the error message
         // will be consistent with the previous behavior.
         EOS_Achievements_UnlockAchievementsOptions Options = {
-            EOS_ACHIEVEMENTS_UNLOCKACHIEVEMENTS_API_LATEST,
+            EOS_COMPAT_API("UnlockAchievements"),
             getProductUserId(),
             &achievement->AchievementId,
             1
@@ -435,7 +435,7 @@ static void unlockAchievementViaStatIngest(Overlay_Achievement* achievement) {
         int32_t ingestAmount = threshold.Threshold;
 
         EOS_Stats_IngestData data;
-        data.ApiVersion = EOS_STATS_INGESTDATA_API_LATEST;
+        data.ApiVersion = EOS_COMPAT_API("IngestData");
         data.StatName = threshold.Name;
         data.IngestAmount = ingestAmount;
         ingestData.push_back(data);
@@ -445,7 +445,7 @@ static void unlockAchievementViaStatIngest(Overlay_Achievement* achievement) {
     }
 
     EOS_Stats_IngestStatOptions options;
-    options.ApiVersion = EOS_STATS_INGESTSTAT_API_LATEST;
+    options.ApiVersion = EOS_COMPAT_API("IngestStat");
     options.LocalUserId = userId;
     options.Stats = ingestData.data();
     options.StatsCount = (uint32_t)ingestData.size();
@@ -479,7 +479,7 @@ void unlockAchievement(Overlay_Achievement* achievement) {
     //
     // The stat ingest path is now a FALLBACK, not the default.
     EOS_Achievements_UnlockAchievementsOptions Options = {
-        EOS_ACHIEVEMENTS_UNLOCKACHIEVEMENTS_API_LATEST,
+        EOS_COMPAT_API("UnlockAchievements"),
         getProductUserId(),
         &achievement->AchievementId,
         1
@@ -510,7 +510,7 @@ void unlockAchievementById(const char* achievementId) {
     const char* idCopy = Util::copy_c_string(achievementId);
 
     EOS_Achievements_UnlockAchievementsOptions Options = {
-        EOS_ACHIEVEMENTS_UNLOCKACHIEVEMENTS_API_LATEST,
+        EOS_COMPAT_API("UnlockAchievements"),
         getProductUserId(),
         &idCopy,
         1
@@ -539,7 +539,7 @@ void EOS_CALL queryPlayerAchievementsComplete(const EOS_Achievements_OnQueryPlay
             std::thread([]() {
                 Sleep(5000);
                 EOS_Achievements_QueryPlayerAchievementsOptions QueryOptions = {
-                    1,                             // ApiVersion (legacy)
+                    EOS_COMPAT_API("QueryPlayerAchievements"), // ApiVersion (version-aware)
                     getProductUserId()             // UserId
                 };
                 EOS_Achievements_QueryPlayerAchievements(
@@ -562,13 +562,13 @@ void EOS_CALL queryPlayerAchievementsComplete(const EOS_Achievements_OnQueryPlay
     // can connect immediately, even before the user logs in.
 
     static EOS_Achievements_GetPlayerAchievementCountOptions GetCountOptions{
-        EOS_ACHIEVEMENTS_GETPLAYERACHIEVEMENTCOUNT_API_LATEST,
+        EOS_COMPAT_API("GetPlayerAchievementCount"),
         getProductUserId()
     };
     auto playerAchievementsCount = EOS_Achievements_GetPlayerAchievementCount(getHAchievements(), &GetCountOptions);
     for (unsigned int i = 0; i < playerAchievementsCount; i++) {
         EOS_Achievements_CopyPlayerAchievementByIndexOptions CopyAchievementOptions{
-            EOS_ACHIEVEMENTS_COPYPLAYERACHIEVEMENTBYINDEX_API_LATEST,
+            EOS_COMPAT_API("CopyPlayerAchievementByIndex"),
             getProductUserId(),      // TargetUserId
             i,                       // AchievementIndex
             getProductUserId()       // LocalUserId (for modern SDK)
@@ -703,7 +703,7 @@ void EOS_CALL queryDefinitionsComplete(const EOS_Achievements_OnQueryDefinitions
     achievements.clear();
 
     static EOS_Achievements_GetAchievementDefinitionCountOptions GetCountOptions{
-        EOS_ACHIEVEMENTS_GETACHIEVEMENTDEFINITIONCOUNT_API_LATEST
+        EOS_COMPAT_API("GetAchievementDefinitionCount")
     };
     auto achievementDefinitionCount = EOS_Achievements_GetAchievementDefinitionCount(getHAchievements(), &GetCountOptions);
     for (uint32_t i = 0; i < achievementDefinitionCount; i++) {
@@ -712,7 +712,7 @@ void EOS_CALL queryDefinitionsComplete(const EOS_Achievements_OnQueryDefinitions
         if (!useDeprecated) {
             try {
                 EOS_Achievements_CopyAchievementDefinitionV2ByIndexOptions DefinitionOptions{
-                    EOS_ACHIEVEMENTS_COPYACHIEVEMENTDEFINITIONV2BYINDEX_API_LATEST,
+                    EOS_COMPAT_API("CopyAchievementDefinitionV2ByIndex"),
                     i
                 };
                 EOS_Achievements_DefinitionV2* OutDefinition;
@@ -765,7 +765,7 @@ void EOS_CALL queryDefinitionsComplete(const EOS_Achievements_OnQueryDefinitions
         }
 
         EOS_Achievements_CopyAchievementDefinitionByIndexOptions DefinitionOptions{
-            EOS_ACHIEVEMENTS_COPYDEFINITIONBYINDEX_API_LATEST,
+            EOS_COMPAT_API("CopyAchievementDefinitionByIndex"),
             i
         };
         EOS_Achievements_Definition* OutDefinition;
@@ -809,7 +809,7 @@ void EOS_CALL queryDefinitionsComplete(const EOS_Achievements_OnQueryDefinitions
 
     // ApiVersion=1 — backward-compatible (see ForceAchievementsConfiguration)
     EOS_Achievements_QueryPlayerAchievementsOptions QueryAchievementsOptions = {
-        1,                             // ApiVersion (legacy)
+        EOS_COMPAT_API("QueryPlayerAchievements"), // ApiVersion (version-aware)
         getProductUserId()             // UserId (TargetUserId)
     };
 
@@ -856,9 +856,12 @@ void queryAchievementDefinitions() {
     waitingForUser = false;
     definitionsQueried = false;
 
-    // ApiVersion=1 is the safe backward-compatible choice (see ForceAchievementsConfiguration).
+    // Use version-aware API version instead of hardcoded 1.
+    // For v1.13-v1.14: API v1 (5 fields including deprecated ones)
+    // For v1.15+: API v2 (added LocalUserId)
+    // For v1.16+: API v3 (current)
     EOS_Achievements_QueryDefinitionsOptions QueryDefinitionsOptions = {
-        1,                             // ApiVersion
+        EOS_COMPAT_API("QueryDefinitions"),
         productUserId,                 // TargetUserId (LocalUserId in modern)
         epicAccountId,                 // EpicUserId_DEPRECATED
         nullptr,                       // HiddenAchievementIds_DEPRECATED
@@ -918,7 +921,7 @@ void subscribeToAchievementNotifications() {
     if (!useDeprecated) {
         try {
             EOS_Achievements_AddNotifyAchievementsUnlockedV2Options NotifyOptions = {};
-            NotifyOptions.ApiVersion = EOS_ACHIEVEMENTS_ADDNOTIFYACHIEVEMENTSUNLOCKEDV2_API_LATEST;
+            NotifyOptions.ApiVersion = EOS_COMPAT_API("AddNotifyAchievementsUnlockedV2");
             EOS_Achievements_AddNotifyAchievementsUnlockedV2(getHAchievements(), &NotifyOptions, nullptr, OnAchievementsUnlockedV2);
             Logger::debug("[ACH] Subscribed to V2 unlock notifications");
             return;
@@ -930,7 +933,7 @@ void subscribeToAchievementNotifications() {
     // Deprecated V1 notification subscription
     try {
         EOS_Achievements_AddNotifyAchievementsUnlockedOptions NotifyOptions = {
-            EOS_ACHIEVEMENTS_ADDNOTIFYACHIEVEMENTSUNLOCKED_API_LATEST
+            EOS_COMPAT_API("AddNotifyAchievementsUnlocked")
         };
         EOS_Achievements_AddNotifyAchievementsUnlocked(getHAchievements(), &NotifyOptions, nullptr, OnAchievementsUnlocked);
         Logger::debug("[ACH] Subscribed to deprecated unlock notifications");
@@ -995,7 +998,7 @@ void retryAchievementQueries() {
     } else if (!playerAchievementsQueried) {
         Logger::info("[ACH] Manual retry triggered – re-querying player achievements");
         EOS_Achievements_QueryPlayerAchievementsOptions QueryOptions = {
-            1,
+            EOS_COMPAT_API("QueryPlayerAchievements"),
             getProductUserId()
         };
         EOS_Achievements_QueryPlayerAchievements(

@@ -194,7 +194,80 @@ int getApiVersion(const char* apiName) {
                 return 11;  // v1.13.0
         }
 
-        return -1;  // Unknown API
+        // ── Achievements API version mapping ──────────────────────────────
+        // EOS SDK release notes reference for API version changes:
+        //   v1.13: QueryDefinitions=1, QueryPlayerAchievements=1, CopyPlayerAchievementByIndex=1
+        //   v1.14: QueryDefinitions=1, QueryPlayerAchievements=1 (no change)
+        //   v1.15: QueryDefinitions=2, QueryPlayerAchievements=2 (added LocalUserId)
+        //          CopyPlayerAchievementByIndex=2 (added LocalUserId)
+        //   v1.16+: same as v1.15 (no further achievement struct changes)
+        //   v1.18 headers: QueryDefinitions=3, QueryPlayerAchievements=2,
+        //          CopyPlayerAchievementByIndex=2, UnlockAchievements=1 (unchanged)
+        //
+        // Key insight: ScreamAPI is compiled with v1.18 headers where
+        // QueryDefinitions_API_LATEST=3. But v1.13 SDK expects API v1.
+        // Sending v3 to a v1.13 SDK causes struct layout mismatch → crash.
+        // ─────────────────────────────────────────────────────────────────
+
+        if (strcmp(apiName, "QueryDefinitions") == 0) {
+                // v1.18 headers say 3, but older SDKs expect lower values
+                if (isVersionOrNewer(1, 16, 0)) return 3;   // v1.16+ supports API v3
+                if (isVersionOrNewer(1, 15, 0)) return 2;   // v1.15 added LocalUserId → API v2
+                return 1;                                    // v1.13-v1.14: API v1
+        }
+
+        if (strcmp(apiName, "QueryPlayerAchievements") == 0) {
+                // v1.18 headers say 2
+                if (isVersionOrNewer(1, 15, 0)) return 2;   // v1.15+ added LocalUserId → API v2
+                return 1;                                    // v1.13-v1.14: API v1
+        }
+
+        if (strcmp(apiName, "CopyPlayerAchievementByIndex") == 0) {
+                // v1.18 headers say 2
+                if (isVersionOrNewer(1, 15, 0)) return 2;   // v1.15+ added LocalUserId → API v2
+                return 1;                                    // v1.13-v1.14: API v1
+        }
+
+        if (strcmp(apiName, "GetPlayerAchievementCount") == 0) {
+                return 1;  // API v1 for all versions (never changed)
+        }
+
+        if (strcmp(apiName, "GetAchievementDefinitionCount") == 0) {
+                return 1;  // API v1 for all versions (never changed)
+        }
+
+        if (strcmp(apiName, "CopyAchievementDefinitionV2ByIndex") == 0) {
+                return 2;  // API v2 for all versions (V2 was introduced at v1.13)
+        }
+
+        if (strcmp(apiName, "CopyAchievementDefinitionByIndex") == 0) {
+                return 1;  // Deprecated V1 API, always v1
+        }
+
+        if (strcmp(apiName, "UnlockAchievements") == 0) {
+                return 1;  // API v1 for all versions (never changed)
+        }
+
+        if (strcmp(apiName, "AddNotifyAchievementsUnlockedV2") == 0) {
+                // V2 notification was introduced in v1.14
+                if (isVersionOrNewer(1, 14, 0)) return 2;
+                return -1;  // V2 not available on v1.13 — caller should skip
+        }
+
+        if (strcmp(apiName, "AddNotifyAchievementsUnlocked") == 0) {
+                return 1;  // Deprecated V1 notification, always v1
+        }
+
+        // ── Stats API version mapping ─────────────────────────────────────
+        if (strcmp(apiName, "IngestStat") == 0) {
+                return 1;  // API v1 for all versions
+        }
+
+        if (strcmp(apiName, "IngestData") == 0) {
+                return 1;  // API v1 for all versions
+        }
+
+        return -1;  // Unknown API — caller should use compile-time constant
 }
 
 // Single source of truth for EOS feature -> SDK version mapping.
